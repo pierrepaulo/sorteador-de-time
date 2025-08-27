@@ -1,81 +1,158 @@
 import React, { useState } from "react";
+import ConfigurationForm from "./ConfigurationForm";
 import PlayerInputForm from "./PlayerInputForm";
 import TeamDisplay from "./TeamDisplay";
 import type { Player, Team } from "./types";
 
 const App: React.FC = () => {
-  const [players, setPlayers] = useState<Player[]>(
-    Array.from({ length: 18 }, () => ({ name: "", overall: 0 }))
+  const [appStep, setAppStep] = useState<"config" | "input" | "results">(
+    "config"
   );
+
+  const [playerCount, setPlayerCount] = useState<number>(0);
+
+  const [teamCount, setTeamCount] = useState<number>(0);
+
+  const [players, setPlayers] = useState<Player[]>([]);
 
   const [teams, setTeams] = useState<Team[]>([]);
 
-  const isReadyForSort = players.every(
-    (p) =>
-      p.name.trim() !== "" &&
-      Number.isFinite(p.overall) &&
-      p.overall >= 1 &&
-      p.overall <= 99
-  );
+  const handleProceed = (numPlayers: number, numTeams: number) => {
+    setPlayerCount(numPlayers);
+    setTeamCount(numTeams);
+
+    setPlayers(
+      Array.from({ length: numPlayers }, () => ({
+        name: "",
+        overall: 0,
+        position: undefined,
+      }))
+    );
+    setTeams([]);
+    setAppStep("input");
+  };
+
+  const isReadyForSort =
+    players.length > 0 &&
+    players.every(
+      (p) =>
+        p.name.trim() !== "" &&
+        Number.isFinite(p.overall) &&
+        p.overall >= 1 &&
+        p.overall <= 99 &&
+        !!p.position
+    );
 
   const sortTeams = () => {
-    const sorted = [...players].sort((a, b) => b.overall - a.overall);
-    const numberOfTeams = 3;
-    const maxPlayersPerTeam = sorted.length / numberOfTeams;
+    const numberOfTeams = teamCount;
 
     const teamPlayers: Player[][] = Array.from(
       { length: numberOfTeams },
       () => []
     );
-    const teamSums: number[] = Array.from({ length: numberOfTeams }, () => 0);
 
-    for (const player of sorted) {
-      let targetTeam = 0;
-      let minSum = Number.POSITIVE_INFINITY;
-      for (let i = 0; i < numberOfTeams; i++) {
-        if (teamPlayers[i].length < maxPlayersPerTeam && teamSums[i] < minSum) {
-          minSum = teamSums[i];
-          targetTeam = i;
-        }
+    const getSnakeTeamIndex = (index: number): number => {
+      const cycle = Math.floor(index / numberOfTeams);
+      const pos = index % numberOfTeams;
+
+      if (cycle % 2 === 0) {
+        return pos;
+      } else {
+        return numberOfTeams - 1 - pos;
       }
-      teamPlayers[targetTeam].push(player);
-      teamSums[targetTeam] += player.overall;
-    }
-    const teamNames = ["Time A", "Time B", "Time C"];
-    const balanced: Team[] = teamPlayers.map((players, index) => {
-      const total = players.reduce((sum, p) => sum + p.overall, 0);
-      const avg = players.length > 0 ? total / players.length : 0;
-      return { name: teamNames[index], players, average: avg };
+    };
+    const positions: ("ZAG" | "MEI" | "ATA")[] = ["ZAG", "MEI", "ATA"];
+    positions.forEach((pos) => {
+      const group = players.filter((p) => p.position === pos);
+
+      group.sort((a, b) => b.overall - a.overall);
+      group.forEach((player, idx) => {
+        const tIndex = getSnakeTeamIndex(idx);
+        teamPlayers[tIndex].push(player);
+      });
+    });
+
+    const balanced: Team[] = teamPlayers.map((list, idx) => {
+      const total = list.reduce((sum, p) => sum + p.overall, 0);
+      const avg = list.length > 0 ? total / list.length : 0;
+      const composition = { ZAG: 0, MEI: 0, ATA: 0 };
+      list.forEach((p) => {
+        if (p.position) {
+          composition[p.position] += 1;
+        }
+      });
+      return {
+        name: `Time ${String.fromCharCode(65 + idx)}`,
+        players: list,
+        average: avg,
+        composition,
+      };
     });
     setTeams(balanced);
+    setAppStep("results");
+  };
+
+  const resetAll = () => {
+    setAppStep("config");
+    setPlayers([]);
+    setTeams([]);
+    setPlayerCount(0);
+    setTeamCount(0);
   };
 
   return (
-    <div className="container mx-auto p-4 max-w-4xl">
+    <div className="container mx-auto p-4">
       <h1 className="text-2xl font-bold mb-6 text-center">
         Sorteador de Times de Futebol
       </h1>
-      <PlayerInputForm players={players} setPlayers={setPlayers} />
-      <div className="mt-6 flex justify-center">
-        <button
-          className="px-6 py-3 bg-blue-600 text-white font-semibold rounded disabled:opacity-50 disabled:cursor-not-allowed"
-          onClick={sortTeams}
-          disabled={!isReadyForSort}
-        >
-          Sortear Times
-        </button>
-      </div>
-      {teams.length > 0 && (
-        <div className="mt-8 grid grid-cols-1 md:grid-cols-3 gap-6">
-          {teams.map((team) => (
-            <TeamDisplay
-              key={team.name}
-              name={team.name}
-              players={team.players}
-              average={team.average}
-            />
-          ))}
-        </div>
+      {appStep === "config" && <ConfigurationForm onProceed={handleProceed} />}
+      {appStep === "input" && (
+        <>
+          <PlayerInputForm players={players} setPlayers={setPlayers} />
+          <div className="mt-6 flex justify-center gap-4">
+            <button
+              className="px-4 py-2 bg-gray-200 text-gray-800 rounded"
+              onClick={() => setAppStep("config")}
+            >
+              Voltar
+            </button>
+            <button
+              className="px-6 py-2 bg-blue-600 text-white font-semibold rounded disabled:opacity-50 disabled:cursor-not-allowed"
+              onClick={sortTeams}
+              disabled={!isReadyForSort}
+            >
+              Sortear Times
+            </button>
+          </div>
+        </>
+      )}
+      {appStep === "results" && (
+        <>
+          <div
+            className="mt-8 grid gap-6"
+            style={{
+              gridTemplateColumns: `repeat(${teamCount}, minmax(0, 1fr))`,
+            }}
+          >
+            {teams.map((team) => (
+              <TeamDisplay
+                key={team.name}
+                name={team.name}
+                players={team.players}
+                average={team.average}
+                composition={team.composition}
+              />
+            ))}
+          </div>
+          <div className="mt-6 flex justify-center">
+            <button
+              className="px-4 py-2 bg-blue-600 text-white rounded"
+              onClick={resetAll}
+            >
+              Novo Sorteio
+            </button>
+          </div>
+        </>
       )}
     </div>
   );

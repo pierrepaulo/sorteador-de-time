@@ -28,6 +28,16 @@ const PlayerInputForm: React.FC<PlayerInputFormProps> = ({
     );
   };
 
+  const updatePosition = (index: number, value: string) => {
+    setPlayers(
+      players.map((player, i) =>
+        i === index
+          ? { ...player, position: value as Player["position"] }
+          : player
+      )
+    );
+  };
+
   return (
     <div className="space-y-4">
       <h2 className="text-xl font-semibold">Informações dos jogadores</h2>
@@ -50,7 +60,26 @@ const PlayerInputForm: React.FC<PlayerInputFormProps> = ({
                 placeholder="Nome"
               />
             </div>
-            <div className="flex flex-col w-24">
+            <div className="flex flex-col w-20">
+              <label
+                className="text-sm font-medium"
+                htmlFor={`position-${index}`}
+              >
+                Posição
+              </label>
+              <select
+                id={`position-${index}`}
+                className="p-2 border rounded w-full"
+                value={player.position || ""}
+                onChange={(e) => updatePosition(index, e.target.value)}
+              >
+                <option value="">--</option>
+                <option value="ZAG">ZAG</option>
+                <option value="MEI">MEI</option>
+                <option value="ATA">ATA</option>
+              </select>
+            </div>
+            <div className="flex flex-col w-20">
               <label
                 className="text-sm font-medium"
                 htmlFor={`overall-${index}`}
