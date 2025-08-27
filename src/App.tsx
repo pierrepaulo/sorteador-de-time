@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import ConfigurationForm from "./ConfigurationForm";
 import PlayerInputForm from "./PlayerInputForm";
 import TeamDisplay from "./TeamDisplay";
@@ -16,6 +16,68 @@ const App: React.FC = () => {
   const [players, setPlayers] = useState<Player[]>([]);
 
   const [teams, setTeams] = useState<Team[]>([]);
+
+  useEffect(() => {
+    try {
+      const savedPlayersJSON = localStorage.getItem("soccerTeamSorterPlayers");
+      const savedConfigJSON = localStorage.getItem("soccerTeamSorterConfig");
+      if (savedPlayersJSON) {
+        const loadedPlayers: Player[] = JSON.parse(savedPlayersJSON);
+        if (Array.isArray(loadedPlayers)) {
+          setPlayers(loadedPlayers);
+          setPlayerCount(loadedPlayers.length);
+        }
+
+        setAppStep("input");
+      }
+      if (savedConfigJSON) {
+        const loadedConfig = JSON.parse(savedConfigJSON);
+        if (loadedConfig && typeof loadedConfig.teamCount === "number") {
+          setTeamCount(loadedConfig.teamCount);
+        }
+      }
+    } catch (error) {
+      console.error("Erro ao carregar dados do localStorage", error);
+    }
+  }, []);
+
+  useEffect(() => {
+    try {
+      if (players.length > 0) {
+        localStorage.setItem(
+          "soccerTeamSorterPlayers",
+          JSON.stringify(players)
+        );
+      } else {
+        localStorage.removeItem("soccerTeamSorterPlayers");
+      }
+    } catch (error) {
+      console.error("Erro ao salvar jogadores no localStorage", error);
+    }
+  }, [players]);
+
+  useEffect(() => {
+    try {
+      if (playerCount > 0 && teamCount > 0) {
+        localStorage.setItem(
+          "soccerTeamSorterConfig",
+          JSON.stringify({ playerCount, teamCount })
+        );
+      }
+    } catch (error) {
+      console.error("Erro ao salvar configuração no localStorage", error);
+    }
+  }, [playerCount, teamCount]);
+
+  const handleClearPlayers = () => {
+    setPlayers([]);
+    setTeams([]);
+    setPlayerCount(0);
+    setTeamCount(0);
+    setAppStep("config");
+    localStorage.removeItem("soccerTeamSorterPlayers");
+    localStorage.removeItem("soccerTeamSorterConfig");
+  };
 
   const handleProceed = (numPlayers: number, numTeams: number) => {
     setPlayerCount(numPlayers);
@@ -109,12 +171,18 @@ const App: React.FC = () => {
       {appStep === "input" && (
         <>
           <PlayerInputForm players={players} setPlayers={setPlayers} />
-          <div className="mt-6 flex justify-center gap-4">
+          <div className="mt-6 flex flex-wrap justify-center gap-4">
             <button
               className="px-4 py-2 bg-gray-200 text-gray-800 rounded"
               onClick={() => setAppStep("config")}
             >
               Voltar
+            </button>
+            <button
+              className="px-4 py-2 bg-red-600 text-white rounded"
+              onClick={handleClearPlayers}
+            >
+              Limpar Lista
             </button>
             <button
               className="px-6 py-2 bg-blue-600 text-white font-semibold rounded disabled:opacity-50 disabled:cursor-not-allowed"
